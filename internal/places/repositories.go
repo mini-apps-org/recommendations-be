@@ -93,6 +93,7 @@ func (r *Repository) List(ctx context.Context, params ListParams) ([]Place, int6
 		cursorClause = fmt.Sprintf("WHERE id > $%d", len(args))
 	}
 
+	// Limit+1 is the lookahead row; it is always the last placeholder.
 	args = append(args, params.Limit+1)
 	query := fmt.Sprintf(`
 		WITH filtered AS (
@@ -131,10 +132,13 @@ func (r *Repository) List(ctx context.Context, params ListParams) ([]Place, int6
 }
 
 func (r *Repository) Get(ctx context.Context, id int64) (*Place, error) {
-	query := fmt.Sprintf("SELECT %s FROM gm_places WHERE id = $1", placeColumns)
+	const query = `SELECT ` + placeColumns + ` FROM gm_places WHERE id = $1`
+	args := []any{
+		id, // $1
+	}
 
 	var place Place
-	if err := r.pool.QueryRow(ctx, query, id).Scan(place.scanDest()...); err != nil {
+	if err := r.pool.QueryRow(ctx, query, args...).Scan(place.scanDest()...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -163,6 +167,7 @@ func (r *Repository) Update(ctx context.Context, id int64, in *PlaceInput) (*Pla
 	query := fmt.Sprintf(
 		"UPDATE gm_places SET %s, last_seen_at = NOW() WHERE id = $%d RETURNING %s",
 		assignments(placeWriteColumns), len(args)+1, placeColumns)
+	// id is appended last because assignments() consumed $1..$len(args).
 	args = append(args, id)
 
 	var place Place
@@ -176,7 +181,12 @@ func (r *Repository) Update(ctx context.Context, id int64, in *PlaceInput) (*Pla
 }
 
 func (r *Repository) Delete(ctx context.Context, id int64) error {
-	tag, err := r.pool.Exec(ctx, "DELETE FROM gm_places WHERE id = $1", id)
+	const query = `DELETE FROM gm_places WHERE id = $1`
+	args := []any{
+		id, // $1
+	}
+
+	tag, err := r.pool.Exec(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("places: delete %d: %w", id, err)
 	}

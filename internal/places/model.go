@@ -42,11 +42,31 @@ type Place struct {
 // Keeping the two next to each other is what stops a column being silently
 // read into the wrong field when the list changes.
 func (p *Place) scanDest() []any {
+	// One per line, in placeColumns order, so the column list and the scan
+	// targets can be read side by side.
 	return []any{
-		&p.ID, &p.PlaceKey, &p.Name, &p.AddressLine, &p.Address, &p.District,
-		&p.Province, &p.Latitude, &p.Longitude, &p.PhoneNumber, &p.Website,
-		&p.Stars, &p.Ratings, &p.PriceLevel, &p.Types, &p.OpenHours, &p.Images,
-		&p.Category, &p.IsFnB, &p.FirstSeenAt, &p.LastSeenAt, &p.LastTaskID,
+		&p.ID,          // id
+		&p.PlaceKey,    // place_key
+		&p.Name,        // name
+		&p.AddressLine, // address_line
+		&p.Address,     // address
+		&p.District,    // district
+		&p.Province,    // province
+		&p.Latitude,    // latitude
+		&p.Longitude,   // longitude
+		&p.PhoneNumber, // phone_number
+		&p.Website,     // website
+		&p.Stars,       // stars
+		&p.Ratings,     // ratings
+		&p.PriceLevel,  // price_level
+		&p.Types,       // types
+		&p.OpenHours,   // open_hours
+		&p.Images,      // images
+		&p.Category,    // category
+		&p.IsFnB,       // is_fnb
+		&p.FirstSeenAt, // first_seen_at
+		&p.LastSeenAt,  // last_seen_at
+		&p.LastTaskID,  // last_task_id
 	}
 }
 
@@ -113,12 +133,28 @@ func (in *PlaceInput) args() []any {
 		types = []string{}
 	}
 
+	// One per line, in placeWriteColumns order. Most of these are *string,
+	// so a swapped pair would compile cleanly and write the wrong column.
 	return []any{
-		strings.TrimSpace(in.PlaceKey), strings.TrimSpace(in.Name), in.AddressLine,
-		jsonbOrNil(in.Address), in.District, in.Province, in.Latitude, in.Longitude,
-		in.PhoneNumber, in.Website, in.Stars, in.Ratings, in.PriceLevel, types,
-		jsonbOrNil(in.OpenHours), jsonbOrNil(in.Images), in.Category, isFnB,
-		in.LastTaskID,
+		strings.TrimSpace(in.PlaceKey), // $1  place_key
+		strings.TrimSpace(in.Name),     // $2  name
+		in.AddressLine,                 // $3  address_line
+		jsonbOrNil(in.Address),         // $4  address
+		in.District,                    // $5  district
+		in.Province,                    // $6  province
+		in.Latitude,                    // $7  latitude
+		in.Longitude,                   // $8  longitude
+		in.PhoneNumber,                 // $9  phone_number
+		in.Website,                     // $10 website
+		in.Stars,                       // $11 stars
+		in.Ratings,                     // $12 ratings
+		in.PriceLevel,                  // $13 price_level
+		types,                          // $14 types
+		jsonbOrNil(in.OpenHours),       // $15 open_hours
+		jsonbOrNil(in.Images),          // $16 images
+		in.Category,                    // $17 category
+		isFnB,                          // $18 is_fnb
+		in.LastTaskID,                  // $19 last_task_id
 	}
 }
 
