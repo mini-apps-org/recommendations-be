@@ -21,9 +21,6 @@ database:
   max_conn_idle_time_in_minute: 30
   connect_timeout_in_second: 5
 
-auth:
-  google_oauth_redirect_url: http://localhost:9999/api/auth/google/callback
-
 domains:
   allowed_origins:
     - http://localhost:*

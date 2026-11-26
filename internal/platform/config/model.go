@@ -45,15 +45,6 @@ type Config struct {
 		MaxConnIdleTimeInMinute int   `mapstructure:"max_conn_idle_time_in_minute"`
 		ConnectTimeoutInSecond  int   `mapstructure:"connect_timeout_in_second"`
 	} `mapstructure:"database"`
-	Auth struct {
-		GoogleOAuthRedirectURL  string `mapstructure:"google_oauth_redirect_url"`
-		GoogleOAuthClientID     string
-		GoogleOAuthClientSecret string
-		SessionTTL              time.Duration
-		SessionIdleTTL          time.Duration
-		EncryptionKey           string
-		EncryptionKeyVersion    int
-	} `mapstructure:"auth"`
 }
 
 func (c *Config) IsProduction() bool {

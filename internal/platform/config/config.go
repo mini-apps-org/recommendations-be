@@ -7,7 +7,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/spf13/viper"
 )
@@ -55,57 +54,12 @@ func Load() (*Config, error) {
 	config.Database.Name = os.Getenv("DB_NAME")
 	config.Database.SSLMode = envOr("DB_SSLMODE", "disable")
 
-	config.Auth.GoogleOAuthClientID = os.Getenv("GOOGLE_OAUTH_CLIENT_ID")
-	config.Auth.GoogleOAuthClientSecret = os.Getenv("GOOGLE_OAUTH_CLIENT_SECRET")
-
 	config.BaseURL = strings.TrimSuffix(envOr("BASE_URL", "http://localhost:9998"), "/")
 	config.FrontendURL = strings.TrimSuffix(envOr("FRONTEND_URL", "http://localhost:5173"), "/")
 
 	config.Image = envOr("ENV_IMAGE", buildImage)
 
-	config.Auth.EncryptionKey = os.Getenv("ENCRYPTION_KEY")
-	if config.Auth.EncryptionKeyVersion, err = envIntOr("ENCRYPTION_KEY_VERSION", 1); err != nil {
-		return nil, err
-	}
-
-	if config.Auth.SessionTTL, err = durationOr("SESSION_TTL", 12*time.Hour); err != nil {
-		return nil, err
-	}
-	if config.Auth.SessionIdleTTL, err = durationOr("SESSION_IDLE_TTL", 30*time.Minute); err != nil {
-		return nil, err
-	}
-	if config.Auth.SessionIdleTTL > config.Auth.SessionTTL {
-		return nil, fmt.Errorf("config: SESSION_IDLE_TTL (%s) must not exceed SESSION_TTL (%s)",
-			config.Auth.SessionIdleTTL, config.Auth.SessionTTL)
-	}
-
-	for name, value := range map[string]string{
-		"GOOGLE_OAUTH_CLIENT_ID":     config.Auth.GoogleOAuthClientID,
-		"GOOGLE_OAUTH_CLIENT_SECRET": config.Auth.GoogleOAuthClientSecret,
-		"google_oauth_redirect_url":  config.Auth.GoogleOAuthRedirectURL,
-		"ENCRYPTION_KEY":             config.Auth.EncryptionKey,
-	} {
-		if value == "" {
-			return nil, fmt.Errorf("config: %s is required", name)
-		}
-	}
-
 	return config, nil
-}
-
-func durationOr(key string, fallback time.Duration) (time.Duration, error) {
-	raw := os.Getenv(key)
-	if raw == "" {
-		return fallback, nil
-	}
-	d, err := time.ParseDuration(raw)
-	if err != nil {
-		return 0, fmt.Errorf("config: %s is not a duration (e.g. 12h, 30m): %w", key, err)
-	}
-	if d <= 0 {
-		return 0, fmt.Errorf("config: %s must be positive, got %s", key, d)
-	}
-	return d, nil
 }
 
 func envOr(key, fallback string) string {
