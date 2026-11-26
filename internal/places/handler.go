@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/gorilla/mux"
-	"github.com/nguyentanvinh/recommendations-be/backend/internal/platform/config"
 	"github.com/nguyentanvinh/recommendations-be/backend/internal/platform/handler"
 	"github.com/nguyentanvinh/recommendations-be/backend/internal/platform/model"
 )
@@ -19,18 +18,10 @@ func NewHandler(base *handler.Handler, service *Service) *Handler {
 	return &Handler{Handler: base, service: service}
 }
 
-// PageMetadata is the paging block of a list response. NextCursor is null on
-// the last page; a frontend keeps scrolling while it is non-null and feeds it
-// back as ?cursor=.
-type PageMetadata struct {
-	Limit      int     `json:"limit"`
-	NextCursor *string `json:"next_cursor"`
-}
-
 // ListPlaces godoc
 //
 //	@Summary		List places
-//	@Description	Keyset paged. Omit cursor for the first page, then send back metadata.next_cursor until it is null.
+//	@Description	Keyset paged. Omit cursor for the first page, then send back metadata.next_cursor while metadata.has_more is true.
 //	@Tags			places
 //	@Produce		json
 //	@Param			q			query		string	false	"Case-insensitive match on name"
@@ -39,7 +30,7 @@ type PageMetadata struct {
 //	@Param			category	query		string	false	"food or drink"
 //	@Param			limit		query		int		false	"Page size (1-200, default 50)"
 //	@Param			cursor		query		string	false	"metadata.next_cursor from the previous page"
-//	@Success		200			{object}	config.SuccessResponse{data=[]Place,metadata=PageMetadata}
+//	@Success		200			{object}	handler.SuccessResponse[[]places.Place]
 //	@Failure		400			{object}	handler.ErrorResponse
 //	@Router			/places [get]
 func (h *Handler) ListPlaces(w http.ResponseWriter, r *http.Request) {
@@ -52,9 +43,9 @@ func (h *Handler) ListPlaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit, err := intParam(query.Get("limit"))
+	limit, err := model.ParseLimit(query.Get("limit"))
 	if err != nil {
-		h.ReturnWithError(w, r, invalid("limit must be an integer"))
+		h.ReturnWithError(w, r, err)
 		return
 	}
 
@@ -75,15 +66,9 @@ func (h *Handler) ListPlaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, config.SuccessResponse{
-		Count: &page.Total,
-		Data:  page.Items,
-		Metadata: PageMetadata{
-			// params was passed by pointer, so the service's defaults are
-			// visible here and this reports the page actually served.
-			Limit:      params.Limit,
-			NextCursor: page.NextCursor,
-		},
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[[]Place]{
+		Data:     page.Items,
+		Metadata: handler.NewPageMetadata(len(page.Items), page.Total, page.NextCursor),
 	})
 }
 
@@ -93,7 +78,7 @@ func (h *Handler) ListPlaces(w http.ResponseWriter, r *http.Request) {
 //	@Tags		places
 //	@Produce	json
 //	@Param		id	path		int	true	"Place id"
-//	@Success	200	{object}	config.SuccessResponse{data=Place}
+//	@Success	200	{object}	handler.SuccessResponse[places.Place]
 //	@Failure	404	{object}	handler.ErrorResponse
 //	@Router		/places/{id} [get]
 func (h *Handler) GetPlaceByID(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +94,7 @@ func (h *Handler) GetPlaceByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, config.SuccessResponse{Data: place})
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[*Place]{Data: place})
 }
 
 // CreatePlace godoc
@@ -119,7 +104,7 @@ func (h *Handler) GetPlaceByID(w http.ResponseWriter, r *http.Request) {
 //	@Accept		json
 //	@Produce	json
 //	@Param		body	body		PlaceInput	true	"Place"
-//	@Success	201		{object}	config.SuccessResponse{data=Place}
+//	@Success	201		{object}	handler.SuccessResponse[places.Place]
 //	@Failure	400		{object}	handler.ErrorResponse
 //	@Router		/places [post]
 func (h *Handler) CreatePlace(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +121,7 @@ func (h *Handler) CreatePlace(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Location", r.URL.Path+"/"+strconv.FormatInt(place.ID, 10))
-	h.ReturnWithJSON(w, http.StatusCreated, config.SuccessResponse{Data: place})
+	h.ReturnWithJSON(w, http.StatusCreated, handler.SuccessResponse[*Place]{Data: place})
 }
 
 // UpdatePlace godoc
@@ -148,7 +133,7 @@ func (h *Handler) CreatePlace(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Param			id		path		int			true	"Place id"
 //	@Param			body	body		PlaceInput	true	"Place"
-//	@Success		200		{object}	config.SuccessResponse{data=Place}
+//	@Success		200		{object}	handler.SuccessResponse[places.Place]
 //	@Failure		400		{object}	handler.ErrorResponse
 //	@Failure		404		{object}	handler.ErrorResponse
 //	@Router			/places/{id} [put]
@@ -171,7 +156,7 @@ func (h *Handler) UpdatePlace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.ReturnWithJSON(w, http.StatusOK, config.SuccessResponse{Data: place})
+	h.ReturnWithJSON(w, http.StatusOK, handler.SuccessResponse[*Place]{Data: place})
 }
 
 // DeletePlace godoc
@@ -204,8 +189,7 @@ func (h *Handler) DeletePlace(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) decodeInput(w http.ResponseWriter, r *http.Request) (*PlaceInput, error) {
 	var in PlaceInput
 	if err := h.DecodeJSON(w, r, &in); err != nil {
-		return nil, handler.ErrorWithMessage(handler.ECValidationError,
-			"The request body is not valid JSON for a place.", err)
+		return nil, handler.InvalidJSONBodyError(err)
 	}
 	return &in, nil
 }
@@ -218,12 +202,4 @@ func pathID(r *http.Request) (int64, error) {
 		return 0, invalid("id must be a positive integer")
 	}
 	return id, nil
-}
-
-// intParam parses an optional integer query parameter, 0 when absent.
-func intParam(raw string) (int, error) {
-	if raw == "" {
-		return 0, nil
-	}
-	return strconv.Atoi(raw)
 }

@@ -18,7 +18,7 @@ type Place struct {
 	PlaceKey    string          `json:"place_key"`
 	Name        string          `json:"name"`
 	AddressLine *string         `json:"address_line"`
-	Address     json.RawMessage `json:"address"`
+	Address     json.RawMessage `json:"address" swaggertype:"object"`
 	District    *string         `json:"district"`
 	Province    *string         `json:"province"`
 	Latitude    *float64        `json:"latitude"`
@@ -29,8 +29,8 @@ type Place struct {
 	Ratings     *int32          `json:"ratings"`
 	PriceLevel  *string         `json:"price_level"`
 	Types       []string        `json:"types"`
-	OpenHours   json.RawMessage `json:"open_hours"`
-	Images      json.RawMessage `json:"images"`
+	OpenHours   json.RawMessage `json:"open_hours" swaggertype:"object"`
+	Images      json.RawMessage `json:"images" swaggertype:"object"`
 	Category    *string         `json:"category"`
 	IsFnB       bool            `json:"is_fnb"`
 	FirstSeenAt time.Time       `json:"first_seen_at"`
@@ -77,7 +77,7 @@ type PlaceInput struct {
 	PlaceKey    string          `json:"place_key"`
 	Name        string          `json:"name"`
 	AddressLine *string         `json:"address_line"`
-	Address     json.RawMessage `json:"address"`
+	Address     json.RawMessage `json:"address" swaggertype:"object"`
 	District    *string         `json:"district"`
 	Province    *string         `json:"province"`
 	Latitude    *float64        `json:"latitude"`
@@ -88,8 +88,8 @@ type PlaceInput struct {
 	Ratings     *int32          `json:"ratings"`
 	PriceLevel  *string         `json:"price_level"`
 	Types       []string        `json:"types"`
-	OpenHours   json.RawMessage `json:"open_hours"`
-	Images      json.RawMessage `json:"images"`
+	OpenHours   json.RawMessage `json:"open_hours" swaggertype:"object"`
+	Images      json.RawMessage `json:"images" swaggertype:"object"`
 	Category    *string         `json:"category"`
 	// IsFnB defaults to true when omitted, matching the column default.
 	IsFnB      *bool  `json:"is_fnb"`

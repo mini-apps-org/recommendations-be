@@ -21,21 +21,12 @@ func New(config *config.Config) *Handler {
 	}
 }
 
-func (h *Handler) ReturnWithJSON(w http.ResponseWriter, statusCode int, v interface{}) {
+func (h *Handler) ReturnWithJSON(w http.ResponseWriter, statusCode int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(statusCode)
 
 	if statusCode == http.StatusNoContent {
 		return
-	}
-
-	if resp, ok := v.(config.SuccessResponse); ok {
-		if resp.Count == nil {
-			var defaultCount int64 = 1
-			resp.Count = &defaultCount
-		}
-
-		v = resp
 	}
 
 	if err := json.NewEncoder(w).Encode(v); err != nil {

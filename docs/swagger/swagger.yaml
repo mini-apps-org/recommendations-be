@@ -38,20 +38,31 @@ definitions:
         type: string
       image:
         type: string
+      ok:
+        type: boolean
     type: object
-  PageMetadata:
+  Metadata:
     properties:
-      limit:
+      count:
+        description: 'rows in this response: len(Data)'
         type: integer
+      has_more:
+        description: |-
+          Whether another page follows: NextCursor != nil. Always false on a list that is not
+          paged.
+        type: boolean
       next_cursor:
+        description: Pass back as ?cursor= for the next page. Absent when HasMore
+          is false.
         type: string
+      total:
+        description: Rows matching the filters, across all pages.
+        type: integer
     type: object
   Place:
     properties:
       address:
-        items:
-          type: integer
-        type: array
+        type: object
       address_line:
         type: string
       category:
@@ -63,9 +74,7 @@ definitions:
       id:
         type: integer
       images:
-        items:
-          type: integer
-        type: array
+        type: object
       is_fnb:
         type: boolean
       last_seen_at:
@@ -79,9 +88,7 @@ definitions:
       name:
         type: string
       open_hours:
-        items:
-          type: integer
-        type: array
+        type: object
       phone_number:
         type: string
       place_key:
@@ -104,9 +111,7 @@ definitions:
   PlaceInput:
     properties:
       address:
-        items:
-          type: integer
-        type: array
+        type: object
       address_line:
         type: string
       category:
@@ -114,9 +119,7 @@ definitions:
       district:
         type: string
       images:
-        items:
-          type: integer
-        type: array
+        type: object
       is_fnb:
         description: IsFnB defaults to true when omitted, matching the column default.
         type: boolean
@@ -129,9 +132,7 @@ definitions:
       name:
         type: string
       open_hours:
-        items:
-          type: integer
-        type: array
+        type: object
       phone_number:
         type: string
       place_key:
@@ -151,14 +152,25 @@ definitions:
       website:
         type: string
     type: object
-  SuccessResponse:
+  SuccessResponse-Place:
     properties:
-      count:
-        type: integer
-      data: {}
-      metadata: {}
-      session_id:
-        type: string
+      data:
+        $ref: '#/definitions/Place'
+      metadata:
+        allOf:
+        - $ref: '#/definitions/Metadata'
+        description: lists only; nil for a single item
+    type: object
+  SuccessResponse-array_places_Place:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/Place'
+        type: array
+      metadata:
+        allOf:
+        - $ref: '#/definitions/Metadata'
+        description: lists only; nil for a single item
     type: object
 host: localhost:9998
 info:
@@ -169,24 +181,8 @@ info:
   title: Recommendations API
   version: "1.0"
 paths:
-  /:
-    get:
-      description: Liveness probe. Always 200 while the process is serving; echoes
-        the running env and image tag.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/HealthResponse'
-      summary: Health check
-      tags:
-      - health
   /health:
     get:
-      description: Liveness probe. Always 200 while the process is serving; echoes
-        the running env and image tag.
       produces:
       - application/json
       responses:
@@ -194,13 +190,13 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/HealthResponse'
-      summary: Health check
+      summary: Liveness check
       tags:
       - health
   /places:
     get:
       description: Keyset paged. Omit cursor for the first page, then send back metadata.next_cursor
-        until it is null.
+        while metadata.has_more is true.
       parameters:
       - description: Case-insensitive match on name
         in: query
@@ -232,16 +228,7 @@ paths:
         "200":
           description: OK
           schema:
-            allOf:
-            - $ref: '#/definitions/SuccessResponse'
-            - properties:
-                data:
-                  items:
-                    $ref: '#/definitions/Place'
-                  type: array
-                metadata:
-                  $ref: '#/definitions/PageMetadata'
-              type: object
+            $ref: '#/definitions/SuccessResponse-array_places_Place'
         "400":
           description: Bad Request
           schema:
@@ -265,12 +252,7 @@ paths:
         "201":
           description: Created
           schema:
-            allOf:
-            - $ref: '#/definitions/SuccessResponse'
-            - properties:
-                data:
-                  $ref: '#/definitions/Place'
-              type: object
+            $ref: '#/definitions/SuccessResponse-Place'
         "400":
           description: Bad Request
           schema:
@@ -311,12 +293,7 @@ paths:
         "200":
           description: OK
           schema:
-            allOf:
-            - $ref: '#/definitions/SuccessResponse'
-            - properties:
-                data:
-                  $ref: '#/definitions/Place'
-              type: object
+            $ref: '#/definitions/SuccessResponse-Place'
         "404":
           description: Not Found
           schema:
@@ -347,12 +324,7 @@ paths:
         "200":
           description: OK
           schema:
-            allOf:
-            - $ref: '#/definitions/SuccessResponse'
-            - properties:
-                data:
-                  $ref: '#/definitions/Place'
-              type: object
+            $ref: '#/definitions/SuccessResponse-Place'
         "400":
           description: Bad Request
           schema:

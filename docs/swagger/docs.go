@@ -21,36 +21,15 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/": {
-            "get": {
-                "description": "Liveness probe. Always 200 while the process is serving; echoes the running env and image tag.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "health"
-                ],
-                "summary": "Health check",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/HealthResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/health": {
             "get": {
-                "description": "Liveness probe. Always 200 while the process is serving; echoes the running env and image tag.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "health"
                 ],
-                "summary": "Health check",
+                "summary": "Liveness check",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -63,7 +42,7 @@ const docTemplate = `{
         },
         "/places": {
             "get": {
-                "description": "Keyset paged. Omit cursor for the first page, then send back metadata.next_cursor until it is null.",
+                "description": "Keyset paged. Omit cursor for the first page, then send back metadata.next_cursor while metadata.has_more is true.",
                 "produces": [
                     "application/json"
                 ],
@@ -113,25 +92,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/SuccessResponse"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/Place"
-                                            }
-                                        },
-                                        "metadata": {
-                                            "$ref": "#/definitions/PageMetadata"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/SuccessResponse-array_places_Place"
                         }
                     },
                     "400": {
@@ -168,19 +129,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/SuccessResponse"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/Place"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/SuccessResponse-Place"
                         }
                     },
                     "400": {
@@ -214,19 +163,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/SuccessResponse"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/Place"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/SuccessResponse-Place"
                         }
                     },
                     "404": {
@@ -271,19 +208,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/SuccessResponse"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/Place"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/SuccessResponse-Place"
                         }
                     },
                     "400": {
@@ -380,17 +305,30 @@ const docTemplate = `{
                 },
                 "image": {
                     "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
                 }
             }
         },
-        "PageMetadata": {
+        "Metadata": {
             "type": "object",
             "properties": {
-                "limit": {
+                "count": {
+                    "description": "rows in this response: len(Data)",
                     "type": "integer"
                 },
+                "has_more": {
+                    "description": "Whether another page follows: NextCursor != nil. Always false on a list that is not\npaged.",
+                    "type": "boolean"
+                },
                 "next_cursor": {
+                    "description": "Pass back as ?cursor= for the next page. Absent when HasMore is false.",
                     "type": "string"
+                },
+                "total": {
+                    "description": "Rows matching the filters, across all pages.",
+                    "type": "integer"
                 }
             }
         },
@@ -398,10 +336,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "address": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "address_line": {
                     "type": "string"
@@ -419,10 +354,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "images": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "is_fnb": {
                     "type": "boolean"
@@ -443,10 +375,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "open_hours": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "phone_number": {
                     "type": "string"
@@ -481,10 +410,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "address": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "address_line": {
                     "type": "string"
@@ -496,10 +422,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "images": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "is_fnb": {
                     "description": "IsFnB defaults to true when omitted, matching the column default.",
@@ -518,10 +441,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "open_hours": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "phone_number": {
                     "type": "string"
@@ -552,16 +472,38 @@ const docTemplate = `{
                 }
             }
         },
-        "SuccessResponse": {
+        "SuccessResponse-Place": {
             "type": "object",
             "properties": {
-                "count": {
-                    "type": "integer"
+                "data": {
+                    "$ref": "#/definitions/Place"
                 },
-                "data": {},
-                "metadata": {},
-                "session_id": {
-                    "type": "string"
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Metadata"
+                        }
+                    ]
+                }
+            }
+        },
+        "SuccessResponse-array_places_Place": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Place"
+                    }
+                },
+                "metadata": {
+                    "description": "lists only; nil for a single item",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Metadata"
+                        }
+                    ]
                 }
             }
         }

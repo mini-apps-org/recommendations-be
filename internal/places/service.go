@@ -23,7 +23,7 @@ func NewService(repo *Repository) *Service {
 // List takes params by pointer so the caller sees the normalised values: the
 // handler reports the page actually served, which is not the page requested
 // when limit was omitted.
-func (s *Service) List(ctx context.Context, params *ListParams) (*model.CursorReponse[Place], error) {
+func (s *Service) List(ctx context.Context, params *ListParams) (*model.CursorResponse[Place], error) {
 	if err := params.Normalise(); err != nil {
 		return nil, err
 	}
@@ -33,7 +33,9 @@ func (s *Service) List(ctx context.Context, params *ListParams) (*model.CursorRe
 		return nil, err
 	}
 
-	return model.NewCursorReponse(rows, params.Limit, total, func(p Place) int64 { return p.ID }), nil
+	page := model.NewCursorResponse(rows, params.Limit, func(p Place) int64 { return p.ID })
+	page.Total = &total
+	return page, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (*Place, error) {
