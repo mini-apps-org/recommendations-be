@@ -8,6 +8,7 @@ logger:
 
 server:
   port: 8080
+  metrics_port: 9092
   graceful_shutdown_in_second: 5
   read_timeout_in_second: 10
   write_timeout_in_second: 100

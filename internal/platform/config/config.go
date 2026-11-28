@@ -43,6 +43,11 @@ func Load() (*Config, error) {
 	if port := os.Getenv("PORT"); port != "" {
 		config.Server.Port = strings.TrimPrefix(port, ":")
 	}
+	if metricsPort := os.Getenv("METRICS_PORT"); metricsPort != "" {
+		config.Server.MetricsPort = strings.TrimPrefix(metricsPort, ":")
+	}
+
+	config.Logger.Level = envOr("LOG_LEVEL", config.Logger.Level)
 
 	config.Database.URL = os.Getenv("DATABASE_URL")
 	config.Database.Host = envOr("DB_HOST", "localhost")
@@ -58,6 +63,12 @@ func Load() (*Config, error) {
 	config.FrontendURL = strings.TrimSuffix(envOr("FRONTEND_URL", "http://localhost:5173"), "/")
 
 	config.Image = envOr("ENV_IMAGE", buildImage)
+
+	// Sharing the API port would put /metrics back behind the public Ingress.
+	if config.Server.MetricsPort == "" || config.Server.MetricsPort == config.Server.Port {
+		return nil, fmt.Errorf("config: server.metrics_port (%q) must be set and differ from server.port (%q)",
+			config.Server.MetricsPort, config.Server.Port)
+	}
 
 	return config, nil
 }

@@ -7,16 +7,18 @@ import (
 	"github.com/rs/cors"
 )
 
-func NewCORS(config config.Config) *cors.Cors {
+func NewCORS(cfg config.Config) *cors.Cors {
 	return cors.New(cors.Options{
-		AllowedOrigins: []string{config.FrontendURL},
+		AllowedOrigins: []string{cfg.FrontendURL},
 		AllowedHeaders: []string{
 			"Accept",
 			"Content-Type",
 			"Origin",
 			"X-CSRF-Token",
+			config.HeaderRequestID,
 		},
-		ExposedHeaders: []string{},
+		// Exposed so the SPA can read the id off a failed response and quote it.
+		ExposedHeaders: []string{config.HeaderRequestID},
 		AllowedMethods: []string{
 			http.MethodGet,
 			http.MethodPost,

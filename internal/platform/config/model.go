@@ -24,6 +24,7 @@ type Config struct {
 	} `mapstructure:"logger"`
 	Server struct {
 		Port                      string `mapstructure:"port"`
+		MetricsPort               string `mapstructure:"metrics_port"`
 		GracefulShutdownInSecond  int    `mapstructure:"graceful_shutdown_in_second"`
 		ReadTimeoutInSecond       int    `mapstructure:"read_timeout_in_second"`
 		ReadHeaderTimeoutInSecond int    `mapstructure:"read_header_timeout_in_second"`
@@ -54,6 +55,12 @@ func (c *Config) IsProduction() bool {
 // ServerPort is the address the HTTP server listens on.
 func (c *Config) ServerPort() string {
 	return ":" + c.Server.Port
+}
+
+// MetricsServerPort is the address /metrics listens on. It is kept off the API
+// port so the scrape endpoint is never exposed alongside the public routes.
+func (c *Config) MetricsServerPort() string {
+	return ":" + c.Server.MetricsPort
 }
 
 // ConnectDatabaseString prefers DATABASE_URL when set, so it names the same
