@@ -1,6 +1,13 @@
 # Changelog
 
-## 2026-26-11
+## 2026-11-28
+
+- feat(common): add `CopyFieldsByName` to map the field between difference interface struct
+- feat(observability): slog `logger`, request IDs, `Prometheus` metrics
+- feat(model): add `sort` params
+- refactor(errors): league-style error registry and `MapFeatureError`
+
+## 2026-11-26
 
 - chore: remove auth config now served by auth-be
 - refactor(api): typed response envelope and pagination metadata
