@@ -24,7 +24,7 @@ type CursorParams struct {
 // InvalidCursorError is one shared message: a cursor is server-generated, so a bad one is
 // a client bug and there is nothing useful to tell the end user.
 func InvalidCursorError() error {
-	return handler.ErrorWithMessage(handler.ECValidationError, "cursor is not a valid pagination cursor", nil)
+	return handler.ErrorWithMessage(handler.CodeValidationFailed, "cursor is not a valid pagination cursor", nil)
 }
 
 // ParseLimit reads ?limit. Absent means the default page size; "0" or anything that is not
@@ -43,7 +43,7 @@ func ParseLimit(raw string) (int, error) {
 }
 
 func limitOutOfRangeError() error {
-	return handler.ErrorWithMessage(handler.ECValidationError,
+	return handler.ErrorWithMessage(handler.CodeValidationFailed,
 		fmt.Sprintf("limit must be a whole number between 1 and %d", MaxLimit), nil)
 }
 

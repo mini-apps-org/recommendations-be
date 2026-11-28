@@ -5,28 +5,24 @@ definitions:
   ErrorBody:
     properties:
       code:
-        $ref: '#/definitions/ErrorCode'
+        allOf:
+        - $ref: '#/definitions/ErrorCode'
+        example: 404001
       message:
+        example: That item no longer exists.
         type: string
     type: object
   ErrorCode:
     enum:
-    - VALIDATION_ERROR
-    - UNAUTHENTICATED
-    - FORBIDDEN
-    - NOT_FOUND
-    - RATE_LIMITED
-    - UPSTREAM_ERROR
-    - INTERNAL
-    type: string
+    - 400001
+    - 404001
+    - 500001
+    format: int64
+    type: integer
     x-enum-varnames:
-    - ECValidationError
-    - ECUnauthenticated
-    - ECForbidden
-    - ECNotFound
-    - ECRateLimited
-    - ECUpstreamError
-    - ECInternal
+    - CodeValidationFailed
+    - CodeNotFound
+    - CodeInternal
   ErrorResponse:
     properties:
       error:

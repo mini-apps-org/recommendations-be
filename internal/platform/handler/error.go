@@ -3,57 +3,71 @@ package handler
 import (
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 )
 
-// ErrorCode is a closed set. The frontend switches on these strings, so a
-// code may be added but never renamed.
-type ErrorCode string
+// ErrorCode is a 6-digit number: the first three digits are the HTTP status the
+// error is served with, the last three are the case within that status. So 404001
+// is "the first distinct 404". The frontend switches on these values, so a code
+// may be added but never reassigned to a different meaning.
+//
+// This block is the whole registry for the repo. Allocate a new code by taking
+// the next free number for its status; never renumber one that has shipped.
+type ErrorCode int64
 
 const (
-	// 4xx
-	ECValidationError ErrorCode = "VALIDATION_ERROR"
-	ECUnauthenticated ErrorCode = "UNAUTHENTICATED"
-	ECForbidden       ErrorCode = "FORBIDDEN"
-	ECNotFound        ErrorCode = "NOT_FOUND"
-	ECRateLimited     ErrorCode = "RATE_LIMITED"
+	// 400 — the request itself is malformed.
+	CodeValidationFailed ErrorCode = 400001
+
+	// 404
+	CodeNotFound ErrorCode = 404001
 
 	// 5xx
-	ECUpstreamError ErrorCode = "UPSTREAM_ERROR"
-	ECInternal      ErrorCode = "INTERNAL"
+	CodeInternal ErrorCode = 500001
 )
 
-// errorStatus maps code to HTTP status; an unmapped code is served as 500.
-var errorStatus = map[ErrorCode]int{
-	ECValidationError: http.StatusBadRequest,
-	ECUnauthenticated: http.StatusUnauthorized,
-	ECForbidden:       http.StatusForbidden,
-	ECNotFound:        http.StatusNotFound,
-	ECRateLimited:     http.StatusTooManyRequests,
-	ECUpstreamError:   http.StatusBadGateway,
-	ECInternal:        http.StatusInternalServerError,
+// errorDetail is the two texts every code carries. reason is for us: a stable
+// slug that goes to the log and to the API docs, naming the exact failure.
+// message is for the browser, so it must never name an internal cause.
+type errorDetail struct {
+	reason  string
+	message string
 }
 
-// errorMessages is the default text per code. These reach the browser, so they
-// must never name an internal cause — that belongs in the log.
-var errorMessages = map[ErrorCode]string{
-	ECValidationError: "Some of the submitted data is invalid.",
-	ECUnauthenticated: "Your session has expired. Please sign in again.",
-	ECForbidden:       "That request could not be completed. Reload the page and try again.",
-	ECNotFound:        "That item no longer exists.",
-	ECRateLimited:     "Too many requests. Wait a minute and try again.",
-	ECUpstreamError:   "Could not reach an upstream service. Please try again.",
-	ECInternal:        "Something went wrong. Please try again.",
+var errorDetails = map[ErrorCode]errorDetail{
+	CodeValidationFailed: {"VALIDATION_FAILED", "Some of the submitted data is invalid."},
+
+	CodeNotFound: {"NOT_FOUND", "That item no longer exists."},
+
+	CodeInternal: {"INTERNAL", "Something went wrong. Please try again."},
 }
 
-// messageFor never returns "": an unmapped code would otherwise serve an empty
-// message to the client.
-func messageFor(code ErrorCode) string {
-	if msg, ok := errorMessages[code]; ok {
-		return msg
+// detailFor never returns a zero value: an unregistered code would otherwise
+// serve an empty message to the client.
+func detailFor(code ErrorCode) errorDetail {
+	if detail, ok := errorDetails[code]; ok {
+		return detail
 	}
-	return errorMessages[ECInternal]
+	return errorDetails[CodeInternal]
+}
+
+func messageFor(code ErrorCode) string {
+	return detailFor(code).message
+}
+
+func reasonFor(code ErrorCode) string {
+	return detailFor(code).reason
+}
+
+// Status reads the HTTP status off the code's first three digits. A code that
+// is not 6 digits, or whose prefix is not a 4xx or 5xx status, is served as 500 —
+// the safe direction for a code nobody registered.
+func (c ErrorCode) Status() int {
+	if c < 400000 || c > 599999 {
+		return http.StatusInternalServerError
+	}
+	return int(c / 1000)
 }
 
 // APIError is an error that knows how it should be served. Err is logged, never
@@ -66,31 +80,27 @@ type APIError struct {
 
 func (e *APIError) Error() string {
 	if e.Err != nil {
-		return fmt.Sprintf("%s: %s: %v", e.Code, e.Message, e.Err)
+		return fmt.Sprintf("%d %s: %s: %v", e.Code, reasonFor(e.Code), e.Message, e.Err)
 	}
-	return fmt.Sprintf("%s: %s", e.Code, e.Message)
-}
-
-func (e *APIError) Unwrap() error {
-	return e.Err
+	return fmt.Sprintf("%d %s: %s", e.Code, reasonFor(e.Code), e.Message)
 }
 
 func (e *APIError) Status() int {
-	if status, ok := errorStatus[e.Code]; ok {
-		return status
-	}
-	return http.StatusInternalServerError
+	return e.Code.Status()
 }
 
+// ErrorResponse is the wire format for every failed request: {"error":{...}}.
 type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
 }
 
 type ErrorBody struct {
-	Code    ErrorCode `json:"code"`
-	Message string    `json:"message"`
+	Code    ErrorCode `json:"code" example:"404001"`
+	Message string    `json:"message" example:"That item no longer exists."`
 }
 
+// Error builds an APIError with the code's default message, keeping cause for
+// the log.
 func Error(code ErrorCode, cause error) *APIError {
 	return &APIError{
 		Code:    code,
@@ -105,28 +115,37 @@ func ErrorWithMessage(code ErrorCode, message string, cause error) *APIError {
 }
 
 // ReturnWithError serves err as the ErrorResponse envelope. Anything that is not
-// an *APIError becomes INTERNAL, so an unclassified failure cannot leak its text.
+// an *APIError becomes 500001, so an unclassified failure cannot leak its text.
 func (h *Handler) ReturnWithError(w http.ResponseWriter, r *http.Request, err error) {
 	apiErr := AsAPIError(err)
+	status := apiErr.Status()
 
-	// Code and cause only — never the user message or anything from the body.
-	log.Printf("%s %s -> %d %s: %v", r.Method, r.URL.Path, apiErr.Status(), apiErr.Code, apiErr.Err)
+	// Below 500 is the caller's mistake, not ours. A 404 or a bad cursor logged
+	// at error level makes a healthy service look like it is on fire.
+	level := slog.LevelError
+	if status < http.StatusInternalServerError {
+		level = slog.LevelWarn
+	}
 
-	h.ReturnWithJSON(w, apiErr.Status(), ErrorResponse{
+	slog.LogAttrs(r.Context(), level, "request failed",
+		slog.String("method", r.Method),
+		slog.String("path", r.URL.Path),
+		slog.Int("status", status),
+		slog.Int64("code", int64(apiErr.Code)),
+		slog.String("reason", reasonFor(apiErr.Code)),
+		slog.Any("err", apiErr.Err),
+	)
+
+	h.ReturnWithJSON(w, status, ErrorResponse{
 		Error: ErrorBody{Code: apiErr.Code, Message: apiErr.Message},
 	})
 }
 
-// AsAPIError resolves any error to the APIError it should be served as. A
-// missing message is filled on a copy: the matched error may be a shared
-// sentinel that must not be rewritten.
+// AsAPIError resolves any error to the APIError it should be served as.
 func AsAPIError(err error) *APIError {
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
-		if apiErr.Message == "" {
-			return &APIError{Code: apiErr.Code, Message: messageFor(apiErr.Code), Err: apiErr.Err}
-		}
 		return apiErr
 	}
-	return Error(ECInternal, err)
+	return Error(CodeInternal, err)
 }

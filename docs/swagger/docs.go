@@ -261,32 +261,31 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "code": {
-                    "$ref": "#/definitions/ErrorCode"
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/ErrorCode"
+                        }
+                    ],
+                    "example": 404001
                 },
                 "message": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "That item no longer exists."
                 }
             }
         },
         "ErrorCode": {
-            "type": "string",
+            "type": "integer",
+            "format": "int64",
             "enum": [
-                "VALIDATION_ERROR",
-                "UNAUTHENTICATED",
-                "FORBIDDEN",
-                "NOT_FOUND",
-                "RATE_LIMITED",
-                "UPSTREAM_ERROR",
-                "INTERNAL"
+                400001,
+                404001,
+                500001
             ],
             "x-enum-varnames": [
-                "ECValidationError",
-                "ECUnauthenticated",
-                "ECForbidden",
-                "ECNotFound",
-                "ECRateLimited",
-                "ECUpstreamError",
-                "ECInternal"
+                "CodeValidationFailed",
+                "CodeNotFound",
+                "CodeInternal"
             ]
         },
         "ErrorResponse": {

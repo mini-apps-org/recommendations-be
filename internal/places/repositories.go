@@ -12,9 +12,6 @@ import (
 	"github.com/nguyentanvinh/recommendations-be/backend/internal/platform/model"
 )
 
-// ErrNotFound is returned when no gm_places row matches the requested id.
-var ErrNotFound = errors.New("places: not found")
-
 // placeColumns is the read projection. Its order is the contract that
 // Place.scanDest depends on; change one and you must change the other.
 const placeColumns = `id, place_key, name, address_line, address, district, province,

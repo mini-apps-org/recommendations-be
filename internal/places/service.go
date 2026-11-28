@@ -2,7 +2,6 @@ package places
 
 import (
 	"context"
-	"errors"
 
 	"github.com/nguyentanvinh/recommendations-be/backend/internal/platform/handler"
 	"github.com/nguyentanvinh/recommendations-be/backend/internal/platform/model"
@@ -41,7 +40,7 @@ func (s *Service) List(ctx context.Context, params *ListParams) (*model.CursorRe
 func (s *Service) Get(ctx context.Context, id int64) (*Place, error) {
 	place, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return nil, asAPIError(err)
+		return nil, handler.MapFeatureError(err, placeErrorMappings)
 	}
 	return place, nil
 }
@@ -59,23 +58,11 @@ func (s *Service) Update(ctx context.Context, id int64, in *PlaceInput) (*Place,
 	}
 	place, err := s.repo.Update(ctx, id, in)
 	if err != nil {
-		return nil, asAPIError(err)
+		return nil, handler.MapFeatureError(err, placeErrorMappings)
 	}
 	return place, nil
 }
 
 func (s *Service) Delete(ctx context.Context, id int64) error {
-	if err := s.repo.Delete(ctx, id); err != nil {
-		return asAPIError(err)
-	}
-	return nil
-}
-
-// asAPIError turns the repository's ErrNotFound into a 404; anything else
-// keeps its own classification and falls through to INTERNAL.
-func asAPIError(err error) error {
-	if errors.Is(err, ErrNotFound) {
-		return handler.Error(handler.ECNotFound, err)
-	}
-	return err
+	return handler.MapFeatureError(s.repo.Delete(ctx, id), placeErrorMappings)
 }

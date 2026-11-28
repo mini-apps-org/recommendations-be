@@ -168,5 +168,5 @@ func jsonbOrNil(raw json.RawMessage) any {
 }
 
 func invalid(message string) error {
-	return handler.ErrorWithMessage(handler.ECValidationError, message, nil)
+	return handler.ErrorWithMessage(handler.CodeValidationFailed, message, nil)
 }
